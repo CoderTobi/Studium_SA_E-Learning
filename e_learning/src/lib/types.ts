@@ -26,6 +26,12 @@ export interface Course {
 	createdAt: string;
 }
 
+/** State of the Kurs-Manager (Observer pattern): the most recent change to a course. */
+export interface CourseChange {
+	courseId: number;
+	type: 'course-created' | 'enrollment-changed' | 'material-added' | 'material-deleted';
+}
+
 export interface Enrollment {
 	userId: number;
 	username: string;
