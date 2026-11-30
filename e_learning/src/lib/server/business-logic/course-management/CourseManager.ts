@@ -103,6 +103,8 @@ export class CourseManager extends Subject<CourseChange> {
 		file: File
 	): Promise<Material> {
 		const teacher = this.requireCourseTeacher(session, courseId);
+		// Checked before the title, because an empty title falls back to the file name.
+		if (file.size === 0) throw new ValidationError('Please select a file');
 		title = this.validateTitle(title || file.name);
 
 		const storedFile = await this.content.store(file, teacher.userId);
