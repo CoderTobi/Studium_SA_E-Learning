@@ -1,6 +1,8 @@
 // Entities shared by all layers (returned by the repositories).
 
+// ROLES is the list for runtime checks. It can be use to check if a string is a valid role.
 export const ROLES = ['student', 'teacher', 'admin'] as const;
+// Role is a TS type derived from ROLES. It can be used to type variables and function parameters.
 export type Role = (typeof ROLES)[number];
 
 export interface User {
