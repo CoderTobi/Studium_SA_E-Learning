@@ -1,1 +1,35 @@
 @import 'tailwindcss';
+
+/* Plain default styles, so the pages need only a few classes. */
+@layer base {
+	h1 {
+		@apply mb-4 text-2xl font-bold;
+	}
+	h2 {
+		@apply mt-6 mb-2 text-xl font-semibold;
+	}
+	a {
+		@apply text-blue-700 underline;
+	}
+	input,
+	select,
+	textarea {
+		@apply rounded border px-2 py-1;
+	}
+	button {
+		@apply cursor-pointer rounded bg-blue-700 px-3 py-1 text-white;
+	}
+	table {
+		@apply w-full border-collapse;
+	}
+	th,
+	td {
+		@apply border px-2 py-1 text-left align-top;
+	}
+	form.stacked {
+		@apply flex max-w-md flex-col gap-2;
+	}
+	.error {
+		@apply mb-4 rounded border border-red-700 bg-red-50 p-2 text-red-700;
+	}
+}
