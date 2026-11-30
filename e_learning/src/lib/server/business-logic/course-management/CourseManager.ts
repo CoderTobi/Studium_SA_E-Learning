@@ -84,16 +84,14 @@ export class CourseManager extends Subject<CourseChange> {
 
 	/** Enrolled students of a course. Only for the course's teacher and admins. */
 	getEnrollments(session: Session | undefined, courseId: number): Enrollment[] {
-		const course = this.findCourse(courseId);
-		this.requireTeacherOrAdmin(session, course);
+		this.requireCourseTeacherOrAdmin(session, courseId);
 		return this.courses.findEnrollments(courseId);
 	}
 
 	// ---------- Materials ----------
 
 	getMaterials(session: Session | undefined, courseId: number): Material[] {
-		const course = this.findCourse(courseId);
-		this.requireAccess(session, course);
+		this.requireCourseAccess(session, courseId);
 		return this.courses.findMaterials(courseId);
 	}
 
@@ -104,8 +102,7 @@ export class CourseManager extends Subject<CourseChange> {
 		title: string,
 		file: File
 	): Promise<Material> {
-		const course = this.findCourse(courseId);
-		const teacher = this.requireCourseTeacher(session, course);
+		const teacher = this.requireCourseTeacher(session, courseId);
 		title = this.validateTitle(title || file.name);
 
 		const storedFile = await this.content.store(file, teacher.userId);
@@ -127,7 +124,7 @@ export class CourseManager extends Subject<CourseChange> {
 		materialId: number
 	): { file: StoredFile; data: Buffer } {
 		const material = this.findMaterial(materialId);
-		this.requireAccess(session, this.findCourse(material.courseId));
+		this.requireCourseAccess(session, material.courseId);
 
 		const content = this.content.read(material.fileId);
 		if (!content) throw new ValidationError('File not found');
@@ -137,10 +134,44 @@ export class CourseManager extends Subject<CourseChange> {
 	/** Deleting the file also removes the material (ON DELETE CASCADE). */
 	deleteMaterial(session: Session | undefined, materialId: number): void {
 		const material = this.findMaterial(materialId);
-		this.requireCourseTeacher(session, this.findCourse(material.courseId));
+		this.requireCourseTeacher(session, material.courseId);
 
 		this.content.delete(material.fileId);
 		this.setState({ courseId: material.courseId, type: 'material-deleted' });
+	}
+
+	// ---------- Access checks (also used by the Prüfungs-Manager) ----------
+
+	/** Only the teacher who owns the course. */
+	requireCourseTeacher(session: Session | undefined, courseId: number): Session {
+		const teacher = requireRole(session, 'teacher');
+		if (this.findCourse(courseId).teacherId !== teacher.userId) {
+			throw new PermissionError('Only the teacher of this course can do this');
+		}
+		return teacher;
+	}
+
+	/** The teacher who owns the course, or an admin. */
+	requireCourseTeacherOrAdmin(session: Session | undefined, courseId: number): Session {
+		const user = requireRole(session);
+		if (user.role === 'admin') {
+			this.findCourse(courseId);
+			return user;
+		}
+		return this.requireCourseTeacher(user, courseId);
+	}
+
+	/** Like `requireCourseTeacherOrAdmin`, but enrolled students are allowed too. */
+	requireCourseAccess(session: Session | undefined, courseId: number): Session {
+		const user = requireRole(session);
+		if (user.role === 'student') {
+			this.findCourse(courseId);
+			if (!this.courses.isEnrolled(user.userId, courseId)) {
+				throw new PermissionError('You are not enrolled in this course');
+			}
+			return user;
+		}
+		return this.requireCourseTeacherOrAdmin(user, courseId);
 	}
 
 	// ---------- Helpers ----------
@@ -164,34 +195,6 @@ export class CourseManager extends Subject<CourseChange> {
 			throw new ValidationError(`Title must not be longer than ${MAX_TITLE_LENGTH} characters`);
 		}
 		return title;
-	}
-
-	/** Only the teacher who owns the course. */
-	private requireCourseTeacher(session: Session | undefined, course: Course): Session {
-		const teacher = requireRole(session, 'teacher');
-		if (course.teacherId !== teacher.userId) {
-			throw new PermissionError('Only the teacher of this course can do this');
-		}
-		return teacher;
-	}
-
-	/** The teacher who owns the course, or an admin. */
-	private requireTeacherOrAdmin(session: Session | undefined, course: Course): Session {
-		const user = requireRole(session);
-		if (user.role === 'admin') return user;
-		return this.requireCourseTeacher(user, course);
-	}
-
-	/** Like `requireTeacherOrAdmin`, but enrolled students are allowed too. */
-	private requireAccess(session: Session | undefined, course: Course): Session {
-		const user = requireRole(session);
-		if (user.role === 'student') {
-			if (!this.courses.isEnrolled(user.userId, course.id)) {
-				throw new PermissionError('You are not enrolled in this course');
-			}
-			return user;
-		}
-		return this.requireTeacherOrAdmin(user, course);
 	}
 }
 
